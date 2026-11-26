@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>localChat</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #28223b;
+      background: #faf9fe;
+      --accent: #5738ad;
+      --muted: #615975;
+      --border: #e4deee;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    button:focus-visible, textarea:focus-visible {
+      outline: 3px solid #9c84ec;
+      outline-offset: 3px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .sidebar {
+      min-width: 0;
+      padding: 1.5rem 1rem;
+      background: #221b35;
+      color: #f9f6ff;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      font-weight: 650;
+    }
+
+    .sidebar .brand { padding-inline: .35rem; }
+
+    .mark {
+      display: grid;
+      width: 2rem;
+      height: 2rem;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: .65rem;
+      background: #cbb9fc;
+      color: #322254;
+    }
+
+    .bubble-icon {
+      position: relative;
+      width: 1.1rem;
+      height: .85rem;
+      border: 1.5px solid currentColor;
+      border-radius: .3rem;
+    }
+
+    .bubble-icon::after {
+      position: absolute;
+      bottom: -.235rem;
+      left: .19rem;
+      width: .32rem;
+      height: .32rem;
+      border-bottom: 1.5px solid currentColor;
+      border-left: 1.5px solid currentColor;
+      background: inherit;
+      content: "";
+      transform: skewY(-35deg);
+    }
+
+    .mark .bubble-icon { background: #cbb9fc; }
+
+    .new-chat {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: .55rem;
+      margin-top: 2rem;
+      padding: .65rem .75rem;
+      border: 1px solid #6e5c8d;
+      border-radius: .65rem;
+      background: #382b50;
+      color: inherit;
+      font-weight: 600;
+    }
+
+    .new-chat:hover { background: #4a3968; }
+    .new-chat span { font-size: 1.2rem; line-height: 1; }
+
+    .thread-label {
+      margin: 2rem .4rem .5rem;
+      color: #cdbfdf;
+      font-size: .875rem;
+    }
+
+    .thread-title {
+      overflow: hidden;
+      margin: 0;
+      padding: .65rem .75rem;
+      border-radius: .6rem;
+      background: #302541;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat {
+      display: grid;
+      min-height: 0;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .topbar {
+      display: flex;
+      min-height: 4.6rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: .75rem clamp(1rem, 4vw, 2.75rem);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar .brand, .topbar .new-chat { display: none; }
+    .topbar-title { font-weight: 650; }
+
+    .conversation {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: auto;
+      padding: 1.75rem clamp(1rem, 4vw, 2.5rem);
+    }
+
+    .empty-state, .messages, .composer-area {
+      width: min(100%, 43rem);
+      margin-inline: auto;
+    }
+
+    .empty-state {
+      margin-block: auto;
+      text-align: center;
+    }
+
+    .welcome-mark {
+      display: grid;
+      width: 3.75rem;
+      height: 3.75rem;
+      margin: 0 auto 1.25rem;
+      place-items: center;
+      border: 1px solid #ded1f6;
+      border-radius: 1.15rem;
+      background: #eee4ff;
+      color: var(--accent);
+    }
+
+    .welcome-mark .bubble-icon {
+      background: #eee4ff;
+      transform: scale(1.6);
+    }
+
+    h1 {
+      margin: 0 0 1.65rem;
+      font-family: Georgia, serif;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      font-weight: 400;
+      line-height: 1.15;
+    }
+
+    .prompts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .65rem;
+    }
+
+    .prompt {
+      display: grid;
+      gap: .3rem;
+      padding: .85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      background: #fff;
+      color: inherit;
+      text-align: left;
+    }
+
+    .prompt:hover { border-color: #b8a3e4; background: #f5f0ff; }
+    .prompt-label { font-weight: 650; }
+    .prompt-example { color: var(--muted); font-size: .875rem; }
+
+    .messages {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: .8rem;
+    }
+
+    .message {
+      max-width: min(100%, 34rem);
+      margin: 0;
+      padding: .75rem 1rem;
+      overflow-wrap: anywhere;
+      border: 1px solid #e4d8fb;
+      border-radius: 1rem 1rem .35rem 1rem;
+      background: #eee5ff;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .footer { padding: .75rem clamp(1rem, 4vw, 2.5rem) 1rem; }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: .65rem;
+      padding: .6rem;
+      border: 1px solid #d9cfee;
+      border-radius: 1rem;
+      background: #fff;
+      box-shadow: 0 5px 18px #2c1b4d0a;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 2.55rem;
+      max-height: 8rem;
+      resize: none;
+      padding: .55rem .65rem;
+      border: 0;
+      border-radius: .55rem;
+      background: transparent;
+      color: inherit;
+      line-height: 1.4;
+    }
+
+    textarea::placeholder { color: var(--muted); }
+    textarea:focus-visible { outline-offset: 0; }
+
+    .send {
+      flex: 0 0 auto;
+      min-height: 2.55rem;
+      padding: .5rem .9rem;
+      border: 0;
+      border-radius: .6rem;
+      background: var(--accent);
+      color: #fff;
+      font-size: .9rem;
+      font-weight: 650;
+    }
+
+    .send:hover:enabled { background: #43258e; }
+    .send:disabled { background: #eee9f6; color: #635872; }
+
+    .preview-note {
+      margin: .65rem 0 0;
+      color: var(--muted);
+      font-size: .875rem;
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .sidebar, .topbar-title { display: none; }
+      .topbar .brand, .topbar .new-chat { display: flex; }
+      .topbar .new-chat {
+        width: auto;
+        margin: 0;
+        padding: .5rem .65rem;
+        border-color: #d9cfee;
+        background: #f0e9fc;
+        color: #3e296c;
+        font-size: .875rem;
+      }
+      .topbar .new-chat:hover { background: #e7dbfb; }
+    }
+
+    @media (max-width: 500px) {
+      .prompts { grid-template-columns: minmax(0, 1fr); }
+      .prompt { padding: .65rem .85rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Chat sidebar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><span class="bubble-icon"></span></span>
+        localChat
+      </div>
+      <button class="new-chat" type="button" data-new-chat><span aria-hidden="true">+</span> New chat</button>
+      <p class="thread-label">Current chat</p>
+      <p class="thread-title" id="thread-title">Untitled chat</p>
+    </aside>
+
+    <main class="chat" aria-label="localChat">
+      <header class="topbar">
+        <span class="topbar-title">Chat</span>
+        <div class="brand">
+          <span class="mark" aria-hidden="true"><span class="bubble-icon"></span></span>
+          localChat
+        </div>
+        <button class="new-chat" type="button" data-new-chat><span aria-hidden="true">+</span> New chat</button>
+      </header>
+
+      <div class="conversation" id="conversation">
+        <section class="empty-state" id="empty-state">
+          <div class="welcome-mark" aria-hidden="true"><span class="bubble-icon"></span></div>
+          <h1>What’s on your mind?</h1>
+          <div class="prompts">
+            <button class="prompt" type="button">
+              <span class="prompt-label">Learn something</span>
+              <span class="prompt-example">Explain APIs in simple terms</span>
+            </button>
+            <button class="prompt" type="button">
+              <span class="prompt-label">Write a message</span>
+              <span class="prompt-example">Draft a thank-you note</span>
+            </button>
+            <button class="prompt" type="button">
+              <span class="prompt-label">Make a plan</span>
+              <span class="prompt-example">Plan a study session</span>
+            </button>
+          </div>
+        </section>
+        <div class="messages" id="messages" role="log" aria-label="Messages"></div>
+      </div>
+
+      <footer class="footer">
+        <div class="composer-area">
+          <form class="composer" id="composer">
+            <textarea id="draft" rows="1" aria-label="Message" placeholder="Type a message…" autocomplete="off"></textarea>
+            <button class="send" id="send" type="submit" disabled>Send</button>
+          </form>
+          <p class="preview-note">UI preview · Messages stay in this tab</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const composer = document.querySelector("#composer");
+    const draft = document.querySelector("#draft");
+    const send = document.querySelector("#send");
+    const conversation = document.querySelector("#conversation");
+    const emptyState = document.querySelector("#empty-state");
+    const messages = document.querySelector("#messages");
+    const threadTitle = document.querySelector("#thread-title");
+
+    function updateDraft() {
+      send.disabled = !draft.value.trim();
+      draft.style.height = "auto";
+      draft.style.height = draft.scrollHeight + "px";
+    }
+
+    draft.addEventListener("input", updateDraft);
+    draft.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        composer.requestSubmit();
+      }
+    });
+
+    composer.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = draft.value.trim();
+      if (!text) return;
+
+      if (!messages.firstChild) {
+        threadTitle.textContent = text.split("\n")[0];
+        emptyState.hidden = true;
+      }
+
+      const message = document.createElement("p");
+      message.className = "message";
+      message.textContent = text;
+      messages.append(message);
+      conversation.scrollTop = conversation.scrollHeight;
+      draft.value = "";
+      updateDraft();
+      draft.focus();
+    });
+
+    document.querySelectorAll(".prompt").forEach((button) => {
+      button.addEventListener("click", () => {
+        draft.value = button.querySelector(".prompt-example").textContent;
+        updateDraft();
+        draft.focus();
+        draft.setSelectionRange(draft.value.length, draft.value.length);
+      });
+    });
+
+    document.querySelectorAll("[data-new-chat]").forEach((button) => {
+      button.addEventListener("click", () => {
+        messages.replaceChildren();
+        threadTitle.textContent = "Untitled chat";
+        emptyState.hidden = false;
+        draft.value = "";
+        updateDraft();
+        draft.focus();
+      });
+    });
+  </script>
+</body>
+</html>
